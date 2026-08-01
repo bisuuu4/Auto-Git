@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # AutoGit Project-Local Installer for Linux/macOS/Git Bash
 # Usage: Run inside your target project directory:
-#   curl -fsSL https://raw.githubusercontent.com/bisuuu4/AutoGit/master/install.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/bisuuu4/AutoGit/main/install.sh | bash
 
 set -e
 
@@ -40,7 +40,7 @@ echo -e "\n\033[1;36m[*] Setting up isolated AutoGit directory (.autogit)...\033
 
 if [ -d "$TARGET_DIR" ]; then
     echo -e "\033[0;33m    .autogit directory exists. Updating code...\033[0m"
-    (cd "$TARGET_DIR" && git pull origin master --quiet || true)
+    (cd "$TARGET_DIR" && git pull origin main --quiet || true)
 else
     echo -e "\033[0;90m    Cloning AutoGit into ./.autogit...\033[0m"
     if ! git clone --depth 1 "$REPO_URL" "$TARGET_DIR" --quiet 2>/dev/null; then

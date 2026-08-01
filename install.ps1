@@ -1,6 +1,6 @@
 # AutoGit Project-Local Installer for Windows PowerShell
 # Usage: Run inside your target project directory:
-#   iwr -useb https://raw.githubusercontent.com/bisuuu4/AutoGit/master/install.ps1 | iex
+#   iwr -useb https://raw.githubusercontent.com/bisuuu4/AutoGit/main/install.ps1 | iex
 
 $ErrorActionPreference = "Stop"
 
@@ -42,7 +42,7 @@ if (Test-Path $targetDir) {
     Write-Host "    .autogit directory exists. Updating code..." -ForegroundColor Yellow
     Push-Location $targetDir
     try {
-        git pull origin master --quiet
+        git pull origin main --quiet
     } catch {
         Write-Host "    Could not pull latest changes, proceeding with existing files." -ForegroundColor DarkGray
     }

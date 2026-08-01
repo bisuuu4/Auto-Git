@@ -16,12 +16,12 @@ Run this single command inside **any project directory** to set up AutoGit local
 
 ### Windows (PowerShell)
 ```powershell
-iwr -useb https://raw.githubusercontent.com/bisuuu4/AutoGit/master/install.ps1 | iex
+iwr -useb https://raw.githubusercontent.com/bisuuu4/AutoGit/main/install.ps1 | iex
 ```
 
 ### macOS / Linux / Git Bash
 ```bash
-curl -fsSL https://raw.githubusercontent.com/bisuuu4/AutoGit/master/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/bisuuu4/AutoGit/main/install.sh | bash
 ```
 
 ---
