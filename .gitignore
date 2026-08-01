@@ -1,0 +1,14 @@
+# Dependencies
+node_modules/
+.agents
+
+# Local AutoGit installation test files
+.autogit/
+autogit.ps1
+autogit
+
+# Logs & Environment
+*.log
+npm-debug.log*
+.DS_Store
+walkthrough.md

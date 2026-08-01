@@ -1,0 +1,35 @@
+{
+  "name": "autogit",
+  "version": "1.0.0",
+  "description": "An interactive CLI tool that wraps Git and GitHub operations into a smooth, guided developer experience.",
+  "type": "module",
+  "bin": {
+    "autogit": "./bin/autogit.js",
+    "git-helper": "./bin/autogit.js"
+  },
+  "main": "./src/cli.js",
+  "scripts": {
+    "start": "node bin/autogit.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/bisuuu4/AutoGit.git"
+  },
+  "keywords": [
+    "git",
+    "cli",
+    "interactive",
+    "conventional-commits",
+    "semver",
+    "developer-tools"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "@inquirer/prompts": "^7.3.2",
+    "commander": "^13.1.0",
+    "execa": "^9.5.2",
+    "ora": "^8.2.0",
+    "picocolors": "^1.1.1",
+    "semver": "^7.7.1"
+  }
+}
