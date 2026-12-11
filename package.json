@@ -1,6 +1,6 @@
 {
   "name": "autogit",
-  "version": "1.0.0",
+  "version": "0.1.0",
   "description": "An interactive CLI tool that wraps Git and GitHub operations into a smooth, guided developer experience.",
   "type": "module",
   "bin": {
