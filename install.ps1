@@ -1,135 +1,124 @@
-# AutoGit Project-Local Installer for Windows PowerShell
-# Usage: Run inside your target project directory:
-#   iwr -useb https://raw.githubusercontent.com/bisuuu4/AutoGit/main/install.ps1 | iex
+<#
+.SYNOPSIS
+    Global Windows Installer for AutoGit.
+.DESCRIPTION
+    Verifies Git and Node.js, installs AutoGit dependencies once inside the
+    AutoGit directory, creates autogit.cmd, and adds AutoGit to User PATH.
+#>
 
 $ErrorActionPreference = "Stop"
 
+$InstallDir = if ($PSScriptRoot) { $PSScriptRoot } else { (Get-Location).Path }
+$AutoGitScript = Join-Path $InstallDir "autogit.ps1"
+$EntryJs = Join-Path $InstallDir "bin\autogit.js"
+$CmdShimPath = Join-Path $InstallDir "autogit.cmd"
+
 Write-Host ""
 Write-Host "==========================================" -ForegroundColor Cyan
-Write-Host "       AutoGit Project Installer          " -ForegroundColor Cyan
+Write-Host "       AutoGit Global Installer           " -ForegroundColor Cyan
 Write-Host "==========================================" -ForegroundColor Cyan
-Write-Host " Setting up AutoGit locally in: $PWD" -ForegroundColor DarkGray
+Write-Host " Install directory: $InstallDir" -ForegroundColor DarkGray
 Write-Host ""
 
-# 1. Check Node.js requirement
+# 1. Verify autogit.ps1 & bin/autogit.js exist
+if (-not (Test-Path $AutoGitScript) -or -not (Test-Path $EntryJs)) {
+    Write-Host "[x] Could not find autogit.ps1 or bin\autogit.js in $InstallDir" -ForegroundColor Red
+    exit 1
+}
+Write-Host "[+] Found AutoGit CLI files" -ForegroundColor Green
+
+# 2. Check Node.js availability
 try {
-    $nodeVersion = node -v
+    $nodeVersion = (& node -v 2>&1)
+    if ($LASTEXITCODE -ne 0) { throw "node not found" }
     Write-Host "[+] Found Node.js ($nodeVersion)" -ForegroundColor Green
 } catch {
-    Write-Host "[x] Node.js is required but not installed or not in PATH." -ForegroundColor Red
-    Write-Host "    Please install Node.js (v18+) from https://nodejs.org/" -ForegroundColor Yellow
+    Write-Host "[x] Node.js (v18+) is required but was not found in PATH." -ForegroundColor Red
+    Write-Host "    Install Node.js from https://nodejs.org/ and re-run install.ps1." -ForegroundColor Yellow
     exit 1
 }
 
-# 2. Check Git requirement
+# 3. Check Git availability
 try {
-    $gitVersion = git --version
-    Write-Host "[+] Found Git ($gitVersion)" -ForegroundColor Green
+    $gitVersion = (& git --version 2>&1)
+    if ($LASTEXITCODE -ne 0) { throw "git not found" }
+    Write-Host "[+] Found $gitVersion" -ForegroundColor Green
 } catch {
-    Write-Host "[x] Git is required but not installed or not in PATH." -ForegroundColor Red
-    Write-Host "    Please install Git from https://git-scm.com/" -ForegroundColor Yellow
+    Write-Host "[x] Git is required but was not found in PATH." -ForegroundColor Red
+    Write-Host "    Install Git from https://git-scm.com/ and re-run install.ps1." -ForegroundColor Yellow
     exit 1
 }
 
-# Repository configuration
-$repoUrl = "https://github.com/bisuuu4/AutoGit.git"
-$targetDir = Join-Path $PWD ".autogit"
-
-# 3. Clone or update AutoGit inside ./.autogit
-Write-Host "`n[*] Setting up isolated AutoGit directory (.autogit)..." -ForegroundColor Cyan
-
-if (Test-Path $targetDir) {
-    Write-Host "    .autogit directory exists. Updating code..." -ForegroundColor Yellow
-    Push-Location $targetDir
+# 4. Install npm dependencies once inside InstallDir if missing
+$nodeModulesPath = Join-Path $InstallDir "node_modules"
+if (-not (Test-Path $nodeModulesPath)) {
+    Write-Host "[*] Installing AutoGit Node dependencies..." -ForegroundColor Cyan
+    Push-Location $InstallDir
     try {
-        git pull origin main --quiet
-    } catch {
-        Write-Host "    Could not pull latest changes, proceeding with existing files." -ForegroundColor DarkGray
-    }
-    Pop-Location
-} else {
-    Write-Host "    Cloning AutoGit into ./.autogit..." -ForegroundColor DarkGray
-    $cloneSuccess = $false
-    try {
-        git clone --depth 1 $repoUrl $targetDir --quiet
-        $cloneSuccess = $true
-    } catch {
-        $cloneSuccess = $false
-    }
-
-    # Local fallback copy if remote repo is unreachable
-    if (-not $cloneSuccess -or -not (Test-Path $targetDir)) {
-        Write-Host "    Remote repo unreachable, performing local fallback copy..." -ForegroundColor Yellow
-        New-Item -ItemType Directory -Path $targetDir -Force | Out-Null
-        Copy-Item -Path "$PWD\package.json" -Destination $targetDir -Force -ErrorAction SilentlyContinue
-        Copy-Item -Path "$PWD\bin" -Destination $targetDir -Recurse -Force -ErrorAction SilentlyContinue
-        Copy-Item -Path "$PWD\src" -Destination $targetDir -Recurse -Force -ErrorAction SilentlyContinue
-        Copy-Item -Path "$PWD\README.md" -Destination $targetDir -Force -ErrorAction SilentlyContinue
-    }
-}
-
-# 4. Install standalone dependencies inside ./.autogit
-Write-Host "`n[*] Installing standalone Node dependencies inside ./.autogit..." -ForegroundColor Cyan
-Push-Location $targetDir
-try {
-    npm install --omit=dev --no-fund --no-audit --quiet
-    Write-Host "[+] Node dependencies installed locally." -ForegroundColor Green
-} catch {
-    Write-Host "[x] Failed to install npm dependencies in ./.autogit." -ForegroundColor Red
-    Pop-Location
-    exit 1
-}
-Pop-Location
-
-# 5. Create local PowerShell launcher script (.\autogit.ps1)
-$psContent = "# AutoGit Project Launcher`nSet-Location -Path `$PSScriptRoot`nnode ./.autogit/bin/autogit.js `$args"
-Set-Content -Path "autogit.ps1" -Value $psContent -Encoding UTF8
-Write-Host "[+] Created project launcher script: .\autogit.ps1" -ForegroundColor Green
-
-# 6. Exclude AutoGit local files in project's .gitignore
-$gitignorePath = Join-Path $PWD ".gitignore"
-$ignoreEntries = @(".autogit/", "autogit.ps1", "autogit")
-
-if (Test-Path $gitignorePath) {
-    $existingContent = Get-Content $gitignorePath -Raw
-    $toAppend = @()
-    foreach ($entry in $ignoreEntries) {
-        if ($existingContent -notmatch [regex]::Escape($entry)) {
-            $toAppend += $entry
-        }
-    }
-    if ($toAppend.Count -gt 0) {
-        Add-Content -Path $gitignorePath -Value "`n# AutoGit Local Tools`n$($toAppend -join "`n")"
-        Write-Host "[+] Added .autogit items to project .gitignore" -ForegroundColor Green
+        & npm install --omit=dev --no-fund --no-audit --quiet
+        if ($LASTEXITCODE -ne 0) { throw "npm install failed" }
+        Write-Host "[+] Dependencies installed." -ForegroundColor Green
+    } finally {
+        Pop-Location
     }
 } else {
-    $gitignoreContent = "# AutoGit Local Tools`n" + ($ignoreEntries -join "`n") + "`n"
-    Set-Content -Path $gitignorePath -Value $gitignoreContent -Encoding UTF8
-    Write-Host "[+] Created .gitignore with AutoGit entries." -ForegroundColor Green
+    Write-Host "[=] Node dependencies already installed." -ForegroundColor DarkCyan
 }
 
-# 7. Add npm script to package.json if present
-$packageJsonPath = Join-Path $PWD "package.json"
-if (Test-Path $packageJsonPath) {
-    try {
-        $jsonContent = Get-Content $packageJsonPath -Raw
-        if ($jsonContent -notmatch "autogit") {
-            $json = $jsonContent | ConvertFrom-Json
-            if (-not $json.scripts) {
-                $json | Add-Member -MemberType NoteProperty -Name "scripts" -Value ([PSCustomObject]@{})
-            }
-            $json.scripts | Add-Member -MemberType NoteProperty -Name "autogit" -Value "node ./.autogit/bin/autogit.js" -ErrorAction SilentlyContinue
-            $json | ConvertTo-Json -Depth 10 | Set-Content $packageJsonPath -Encoding UTF8
-            Write-Host "[+] Added autogit script to package.json" -ForegroundColor Green
-        }
-    } catch {
-        # Skip gracefully if JSON formatting is custom
+# 5. Create autogit.cmd shim (ASCII encoding so cmd.exe never sees a UTF-8 BOM)
+$shimContent = "@echo off`r`npowershell -NoProfile -ExecutionPolicy Bypass -File `"%~dp0autogit.ps1`" %*`r`n"
+[System.IO.File]::WriteAllText($CmdShimPath, $shimContent, [System.Text.Encoding]::ASCII)
+Write-Host "[+] Created global shim: $CmdShimPath" -ForegroundColor Green
+
+# 6. Safely add InstallDir to Windows User PATH (preserving existing entries, avoiding duplicates)
+$userPath = [Environment]::GetEnvironmentVariable("Path", "User")
+$normalizedTarget = $InstallDir.TrimEnd('\', '/')
+
+$existingEntries = @()
+if (-not [string]::IsNullOrWhiteSpace($userPath)) {
+    $existingEntries = $userPath -split ';' | Where-Object { -not [string]::IsNullOrWhiteSpace($_) }
+}
+
+$alreadyInPath = $false
+foreach ($entry in $existingEntries) {
+    if ($entry.Trim().TrimEnd('\', '/') -ieq $normalizedTarget) {
+        $alreadyInPath = $true
+        break
     }
 }
 
-Write-Host "`n==========================================" -ForegroundColor Green
-Write-Host "       AutoGit Setup Complete!            " -ForegroundColor Green
+if ($alreadyInPath) {
+    Write-Host "[=] AutoGit directory is already in your User PATH." -ForegroundColor DarkCyan
+} else {
+    $updatedEntries = @($existingEntries) + @($normalizedTarget)
+    $newUserPath = $updatedEntries -join ';'
+    [Environment]::SetEnvironmentVariable("Path", $newUserPath, "User")
+    Write-Host "[+] Added AutoGit directory to Windows User PATH." -ForegroundColor Green
+}
+
+# Also update current PowerShell session PATH so it works immediately here
+$sessionEntries = ($env:Path -split ';') | Where-Object { -not [string]::IsNullOrWhiteSpace($_) }
+$inSessionPath = $false
+foreach ($entry in $sessionEntries) {
+    if ($entry.Trim().TrimEnd('\', '/') -ieq $normalizedTarget) {
+        $inSessionPath = $true
+        break
+    }
+}
+if (-not $inSessionPath) {
+    $env:Path = "$env:Path;$normalizedTarget"
+}
+
+Write-Host ""
 Write-Host "==========================================" -ForegroundColor Green
-Write-Host " Run the tool anytime inside this project:" -ForegroundColor White
-Write-Host "   .\autogit" -ForegroundColor Cyan
+Write-Host "       AutoGit Installed Globally!        " -ForegroundColor Green
+Write-Host "==========================================" -ForegroundColor Green
+Write-Host ""
+Write-Host "Verify installation:" -ForegroundColor White
+Write-Host "  1. Run in this terminal:  " -NoNewline -ForegroundColor Gray
+Write-Host "autogit -Help" -ForegroundColor Cyan
+Write-Host "  2. Open a NEW PowerShell, CMD, Windows Terminal, or VS Code terminal" -ForegroundColor Gray
+Write-Host "     inside any Git repository and run:" -ForegroundColor Gray
+Write-Host "     " -NoNewline
+Write-Host "autogit" -ForegroundColor Cyan
 Write-Host ""

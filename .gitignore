@@ -6,6 +6,7 @@ node_modules/
 .autogit/
 autogit.ps1
 autogit
+autogit.cmd
 
 # Logs & Environment
 *.log
